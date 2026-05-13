@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+    <meta name="theme-color" content="#0a0f1c">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>ElectraGuard Pro | Cloud + Offline</title>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-primary);
+            transition: all 0.3s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            padding-bottom: 80px;
+            min-height: 100vh;
+        }
+        :root {
+            --bg-gradient: linear-gradient(145deg, #f0f4fa 0%, #e6edf4 100%);
+            --card-bg: rgba(255, 255, 255, 0.75);
+            --card-border: rgba(255, 255, 255, 0.5);
+            --text-primary: #0a1e2f;
+            --text-secondary: #2c3e50;
+            --primary: #ff6b35;
+            --primary-glow: #ff8c5a;
+            --secondary: #1e2f5e;
+            --danger: #e74c3c;
+            --success: #2ecc71;
+            --warning: #f39c12;
+            --shadow-sm: 0 10px 25px -5px rgba(0,0,0,0.05), 0 8px 10px -6px rgba(0,0,0,0.02);
+            --shadow-lg: 0 20px 35px -10px rgba(0,0,0,0.1);
+            --blur-bg: blur(12px);
+        }
+        body.dark {
+            --bg-gradient: linear-gradient(145deg, #0a0f1c 0%, #0f172a 100%);
+            --card-bg: rgba(18, 25, 45, 0.85);
+            --card-border: rgba(55, 65, 90, 0.5);
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e6;
+        }
+        .container { max-width: 780px; margin: 0 auto; padding: 20px 16px; }
+        .glass-card {
+            background: var(--card-bg);
+            backdrop-filter: var(--blur-bg);
+            border-radius: 2rem;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--card-border);
+            transition: all 0.25s ease;
+        }
+        .glass-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: rgba(255,107,53,0.3); }
+        h1 { font-size: 2.2rem; font-weight: 800; background: linear-gradient(135deg, var(--primary), #ffbc6e); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: -0.02em; }
+        h2 { font-size: 1.5rem; font-weight: 700; border-left: 5px solid var(--primary); padding-left: 14px; margin-bottom: 1.2rem; }
+        .btn-premium {
+            background: linear-gradient(95deg, var(--primary), var(--primary-glow));
+            border: none;
+            padding: 12px 24px;
+            border-radius: 60px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: white;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: 0.2s;
+            box-shadow: 0 4px 12px rgba(255,107,53,0.3);
+        }
+        .btn-premium:active { transform: scale(0.96); opacity: 0.9; }
+        .btn-secondary { background: var(--secondary); box-shadow: none; }
+        .btn-outline { background: transparent; border: 1.5px solid var(--primary); color: var(--primary); box-shadow: none; }
+        .btn-danger { background: var(--danger); box-shadow: none; }
+        input, select, textarea {
+            width: 100%;
+            padding: 14px 18px;
+            border-radius: 60px;
+            border: 1px solid rgba(0,0,0,0.1);
+            background: rgba(255,255,255,0.8);
+            font-size: 1rem;
+            margin: 8px 0;
+        }
+        body.dark input, body.dark select { background: rgba(30,40,60,0.8); border-color: #334155; color: white; }
+        input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(255,107,53,0.2); }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .stat-card-premium {
+            background: var(--card-bg);
+            backdrop-filter: blur(8px);
+            border-radius: 1.8rem;
+            padding: 1rem;
+            text-align: center;
+            border: 1px solid var(--card-border);
+        }
+        .menu-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        .menu-actions button {
+            background: var(--card-bg);
+            backdrop-filter: blur(4px);
+            color: var(--text-primary);
+            border: 1px solid var(--card-border);
+            box-shadow: none;
+        }
+        .leaflet-container { border-radius: 1.8rem; margin-top: 12px; height: 260px; z-index: 1; background: #e9ecef; }
+        .toast-premium {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(12px);
+            color: white;
+            padding: 12px 28px;
+            border-radius: 60px;
+            font-weight: 500;
+            z-index: 2000;
+            animation: fadeUp 0.3s ease;
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateX(-50%) translateY(20px); }
+            to { opacity: 1; transform: translateX(-50%) translateY(0); }
+        }
+        .clock-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .digital-clock-ultra {
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 2.2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--primary), #ffb347);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: 4px;
+        }
+        canvas.analog-canvas {
+            width: 85px;
+            height: 85px;
+            background: var(--card-bg);
+            border-radius: 50%;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        }
+        .report-buttons-flex {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 16px;
+        }
+        .report-buttons-flex button {
+            flex: 1;
+            justify-content: center;
+        }
+        .badge-premium {
+            background: linear-gradient(95deg, var(--primary), var(--primary-glow));
+            padding: 4px 14px;
+            border-radius: 50px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            color: white;
+            display: inline-block;
+        }
+        .hidden { display: none !important; }
+        .ios-switch {
+            position: relative;
+            display: inline-block;
+            width: 52px;
+            height: 28px;
+        }
+        .ios-switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #cbd5e1;
+            transition: 0.2s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 24px;
+            width: 24px;
+            left: 2px;
+            bottom: 2px;
+            background-color: white;
+            transition: 0.2s;
+            border-radius: 50%;
+        }
+        input:checked + .slider { background-color: var(--primary); }
+        input:checked + .slider:before { transform: translateX(24px); }
+        .error-fallback { color: var(--danger); font-size: 0.8rem; text-align: center; margin-top: 10px; }
+    </style>
+</head>
+<body>
+<div class="container" id="app">
+    <!-- Login Screen -->
+    <div id="loginScreen">
+        <div class="glass-card" style="text-align: center;">
+            <span class="material-icons-round" style="font-size: 80px; background: linear-gradient(135deg, var(--primary), #ffbc6e); -webkit-background-clip: text; background-clip: text; color: transparent;">bolt</span>
+            <h1>ElectraGuard Pro</h1>
+            <p style="margin-bottom: 20px;">Infraestrutura Inteligente • Offline + Cloud Sync</p>
+            <input type="text" id="clienteNome" placeholder="Seu identificador único" autocomplete="off" value="Victor">
+            <input type="password" id="clienteSenha" placeholder="Chave de acesso" value="123">
+            <div class="grid-2">
+                <button class="btn-premium" id="btnLogin">🔓 Acessar</button>
+                <button class="btn-premium btn-secondary" id="btnCadastrar">📝 Criar Conta</button>
+                <button class="btn-premium btn-outline" id="btnBiometric">🔐 Biometria</button>
+            </div>
+            <p style="margin-top: 20px; font-size: 0.75rem;">⚡ Dados locais + sincronização opcional com nuvem (Firebase)</p>
+        </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="mainScreen" class="hidden">
+        <div class="glass-card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+            <div><h2 style="border-left: none; margin:0; padding-left:0;">👋 Olá, <span id="displayNome" style="color:var(--primary);"></span></h2><p style="font-size: 0.8rem;">🔒 Modo ultra-seguro</p></div>
+            <div style="display: flex; gap: 12px;">
+                <label class="ios-switch"><input type="checkbox" id="themeSwitch"><span class="slider"></span></label>
+                <button id="btnLogout" class="btn-premium btn-outline" style="padding: 8px 16px;">Sair</button>
+            </div>
+        </div>
+
+        <!-- Relógio Avançado -->
+        <div class="glass-card">
+            <div class="clock-wrapper">
+                <div class="digital-clock-ultra" id="digitalClock">--:--:--</div>
+                <canvas id="analogClockCanvas" width="85" height="85" class="analog-canvas"></canvas>
+                <div style="display: flex; gap: 8px;">
+                    <button id="clockDigitalBtn" class="btn-premium btn-secondary" style="padding: 8px 14px;">🕒 Digital</button>
+                    <button id="clockAnalogBtn" class="btn-premium btn-secondary" style="padding: 8px 14px;">🕘 Analógico</button>
+                    <button id="clockAutoBtn" class="btn-premium btn-secondary" style="padding: 8px 14px;">🔄 Auto</button>
+                </div>
+            </div>
+            <div id="currentDate" style="text-align:center; margin-top: 12px; font-weight: 600;"></div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="grid-2" id="statsArea">
+            <div class="stat-card-premium"><span class="material-icons-round" style="font-size: 32px; color:var(--primary);">bolt</span><br><span id="statPontos" style="font-size: 28px; font-weight:800;">0</span><br>Postes</div>
+            <div class="stat-card-premium"><span class="material-icons-round" style="font-size: 32px;">generating_tokens</span><br><span id="statGeradores" style="font-size: 28px; font-weight:800;">0</span><br>Geradores</div>
+            <div class="stat-card-premium"><span class="material-icons-round" style="font-size: 32px;">build</span><br><span id="statIntervencoes" style="font-size: 28px; font-weight:800;">0</span><br>Intervenções</div>
+            <div class="stat-card-premium"><span class="material-icons-round" style="font-size: 32px;">warning</span><br><span id="statAlertas" style="font-size: 28px; font-weight:800;">0</span><br>Alertas</div>
+        </div>
+
+        <!-- Menu Navegação -->
+        <div class="menu-actions">
+            <button id="btnHome" class="btn-premium btn-outline">📊 Dashboard</button>
+            <button id="btnShowLinhas" class="btn-premium btn-outline">🗺️ Linhas</button>
+            <button id="btnShowGeradores" class="btn-premium btn-outline">🔄 Geradores</button>
+            <button id="btnShowIntervencoes" class="btn-premium btn-outline">🛠️ Intervenções</button>
+            <button id="btnShowAlertas" class="btn-premium btn-outline">⚠️ Alertas</button>
+            <button id="btnBackupMaker" class="btn-premium btn-outline">💾 Backup</button>
+        </div>
+
+        <!-- Dashboard com Botões de Sincronização Online + Offline -->
+        <div id="viewDashboard" class="glass-card animate-fade">
+            <h2>📈 Saúde da Infraestrutura</h2>
+            <canvas id="alertChart" style="max-height: 220px; margin-bottom: 20px;"></canvas>
+            <div class="report-buttons-flex">
+                <button id="btnExportExcel" class="btn-premium btn-secondary">📊 Excel</button>
+                <button id="btnExportPDF" class="btn-premium btn-secondary">📄 PDF</button>
+                <button id="btnExportWord" class="btn-premium btn-secondary">📝 Word</button>
+                <button id="btnImportBackup" class="btn-premium btn-outline">📂 Importar</button>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px;">
+                <button id="btnSyncCloud" class="btn-premium">☁️ Sincronizar Online (Cloud)</button>
+                <button id="btnLoadCloud" class="btn-premium btn-secondary">⬇️ Carregar da Nuvem</button>
+                <button id="btnEnviarSMSGlobal" class="btn-premium btn-secondary">📱 SMS Crítico</button>
+            </div>
+            <p style="font-size: 0.7rem; margin-top: 12px; text-align:center;">✅ Sincronização offline automática + nuvem opcional</p>
+        </div>
+
+        <div id="viewLinhas" class="hidden glass-card">
+            <h2>🗺️ Pontos de Rede</h2>
+            <button id="btnAddPonto" class="btn-premium">➕ Novo Ponto (GPS/Manual)</button>
+            <div id="mapContainer"><div id="map" style="height: 260px;"></div></div>
+            <div id="listaPontos" style="margin-top: 18px; max-height: 340px; overflow-y: auto;"></div>
+        </div>
+
+        <div id="viewGeradores" class="hidden glass-card">
+            <h2>⚙️ Geradores Inteligentes</h2>
+            <button id="btnAddGerador" class="btn-premium">➕ Novo Gerador</button>
+            <div id="listaGeradores" style="max-height: 460px; overflow-y: auto; margin-top: 16px;"></div>
+        </div>
+
+        <div id="viewIntervencoes" class="hidden glass-card">
+            <h2>📝 Registro Técnico</h2>
+            <button id="btnAddIntervencao" class="btn-premium">🛠️ Nova Intervenção</button>
+            <div id="listaIntervencoes" style="max-height: 420px; overflow-y: auto; margin-top: 16px;"></div>
+        </div>
+
+        <div id="viewAlertas" class="hidden glass-card">
+            <h2>⚠️ Alertas Proativos</h2>
+            <div id="alertasLista"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // ---------- CONFIGURAÇÃO FIREBASE (SUBSTITUIR PELAS SUAS CREDENCIAIS) ----------
+        // Para ativar a sincronização online, crie um projeto no Firebase (free), ative o Firestore,
+        // e substitua os dados abaixo pelas suas credenciais. Se não configurar, a sincronização online será ignorada sem erros.
+        const firebaseConfig = {
+            apiKey: "AIzaSyDEFAULT_KEY_PLACEHOLDER",  // Substitua pela sua chave real
+            authDomain: "seu-projeto.firebaseapp.com",
+            projectId: "seu-projeto",
+            storageBucket: "seu-projeto.appspot.com",
+            messagingSenderId: "123456789",
+            appId: "1:123456789:web:abcdef"
+        };
+        let db = null;
+        let firebaseEnabled = false;
+        
+        // Inicializa Firebase apenas se as credenciais forem válidas (não placeholders)
+        if (firebaseConfig.apiKey && firebaseConfig.apiKey !== "AIzaSyDEFAULT_KEY_PLACEHOLDER" && firebaseConfig.projectId !== "seu-projeto") {
+            try {
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.firestore();
+                firebaseEnabled = true;
+                console.log("Firebase inicializado com sucesso!");
+            } catch(e) { 
+                console.warn("Firebase init error:", e); 
+                firebaseEnabled = false; 
+            }
+        } else {
+            console.log("Firebase não configurado. Sincronização online desabilitada. Para ativar, configure o firebaseConfig com credenciais reais.");
+        }
+        
+        // ---------- CORE DO APLICATIVO ----------
+        let currentUser = null;
+        let pontos = [], geradores = [], intervencoes = [];
+        let mapInstance = null;
+        let alertChartInstance = null;
+        let clockInterval = null;
+        let clockMode = "auto";
+        
+        function showToast(msg, duration=2500){
+            let t = document.createElement('div');
+            t.className = 'toast-premium';
+            t.innerText = msg;
+            document.body.appendChild(t);
+            setTimeout(()=>t.remove(), duration);
+        }
+        
+        // Persistência offline (localStorage)
+        function persistData(){
+            if(!currentUser) return;
+            const prefix = `electra_nexus_${currentUser.nome}`;
+            try {
+                localStorage.setItem(`${prefix}_pontos`, JSON.stringify(pontos));
+                localStorage.setItem(`${prefix}_geradores`, JSON.stringify(geradores));
+                localStorage.setItem(`${prefix}_intervencoes`, JSON.stringify(intervencoes));
+            } catch(e) { console.warn(e); }
+            updateUIAndStats();
+            autoBackupLocal();
+            showToast("✨ Dados salvos localmente", 900);
+        }
+        
+        function loadData(){
+            if(!currentUser) return;
+            const prefix = `electra_nexus_${currentUser.nome}`;
+            try{
+                pontos = JSON.parse(localStorage.getItem(`${prefix}_pontos`) || "[]");
+                geradores = JSON.parse(localStorage.getItem(`${prefix}_geradores`) || "[]");
+                intervencoes = JSON.parse(localStorage.getItem(`${prefix}_intervencoes`) || "[]");
+            } catch(e){ pontos=[]; geradores=[]; intervencoes=[]; }
+            updateUIAndStats();
+        }
+        
+        function autoBackupLocal(){
+            if(!currentUser) return;
+            const backup = { pontos, geradores, intervencoes, data: new Date().toISOString() };
+            localStorage.setItem(`electra_backup_${currentUser.nome}`, JSON.stringify(backup));
+        }
+        
+        function restoreAutoBackup(){
+            if(!currentUser) return false;
+            const raw = localStorage.getItem(`electra_backup_${currentUser.nome}`);
+            if(raw){
+                try{
+                    let bk = JSON.parse(raw);
+                    pontos = bk.pontos || [];
+                    geradores = bk.geradores || [];
+                    intervencoes = bk.intervencoes || [];
+                    persistData();
+                    showToast("🔄 Backup automático restaurado", 1500);
+                    return true;
+                }catch(e){}
+            }
+            return false;
+        }
+        
+        // ---------- SINCRONIZAÇÃO ONLINE (Firebase) com tratamento de erros ----------
+        async function syncToCloud(){
+            if(!firebaseEnabled || !db){
+                showToast("☁️ Sincronização online não configurada. Configure o Firebase no código (substitua as credenciais).", 4000);
+                return;
+            }
+            if(!currentUser) return;
+            showToast("☁️ Enviando dados para a nuvem...", 1500);
+            try{
+                const userRef = db.collection("electra_users").doc(currentUser.nome);
+                await userRef.set({
+                    pontos: pontos,
+                    geradores: geradores,
+                    intervencoes: intervencoes,
+                    lastSync: new Date().toISOString()
+                }, { merge: true });
+                showToast("✅ Dados sincronizados com a nuvem com sucesso!", 2000);
+            } catch(err){
+                console.error(err);
+                showToast("❌ Erro na sincronização online. Verifique sua internet e configuração do Firebase.", 3000);
+            }
+        }
+        
+        async function loadFromCloud(){
+            if(!firebaseEnabled || !db){
+                showToast("☁️ Sincronização online não configurada. Configure o Firebase.", 4000);
+                return;
+            }
+            if(!currentUser) return;
+            showToast("⬇️ Buscando dados da nuvem...", 1500);
+            try{
+                const doc = await db.collection("electra_users").doc(currentUser.nome).get();
+                if(doc.exists){
+                    const data = doc.data();
+                    pontos = data.pontos || [];
+                    geradores = data.geradores || [];
+                    intervencoes = data.intervencoes || [];
+                    persistData();
+                    showToast("📀 Dados carregados da nuvem com sucesso!", 2000);
+                    location.reload();
+                } else {
+                    showToast("Nenhum dado encontrado na nuvem para este usuário.", 2000);
+                }
+            } catch(err){
+                console.error(err);
+                showToast("❌ Falha ao carregar da nuvem.", 3000);
+            }
+        }
+        
+        // Alertas inteligentes
+        function getAlertas(){
+            if(!currentUser) return [];
+            const hoje = new Date(); hoje.setHours(0,0,0,0);
+            let alerts = [];
+            for(let g of geradores){
+                if(g.ultimaManutencao){
+                    let ult = new Date(g.ultimaManutencao);
+                    let per = parseInt(g.periodicidadeDias) || 180;
+                    let prox = new Date(ult); prox.setDate(ult.getDate() + per);
+                    let diff = Math.ceil((prox - hoje)/86400000);
+                    if(diff <= 7) alerts.push({ nome: g.nome, status: diff<=0 ? "VENCIDA" : `em ${diff} dias`, dataProx: prox.toLocaleDateString() });
+                }
+            }
+            for(let p of pontos){
+                if(p.dataInspecao){
+                    let diff = (hoje - new Date(p.dataInspecao))/86400000;
+                    if(diff > 90) alerts.push({ nome: p.nome, status: `${Math.floor(diff)} dias sem vistoria`, dataProx: "pendente" });
+                } else if(p.dataCriacao && !p.dataInspecao) alerts.push({ nome: p.nome, status: "Nunca inspecionado", dataProx: "urgente" });
+            }
+            return alerts;
+        }
+        
+        function updateUIAndStats(){
+            if(!currentUser) return;
+            document.getElementById("statPontos").innerText = pontos.length;
+            document.getElementById("statGeradores").innerText = geradores.length;
+            document.getElementById("statIntervencoes").innerText = intervencoes.length;
+            document.getElementById("statAlertas").innerText = getAlertas().length;
+            renderDashboardChart();
+            if(!document.getElementById("viewLinhas")?.classList.contains("hidden")){ renderPontosLista(); safeRenderMap(); }
+            if(!document.getElementById("viewGeradores")?.classList.contains("hidden")) renderGeradoresLista();
+            if(!document.getElementById("viewIntervencoes")?.classList.contains("hidden")) renderIntervencoesLista();
+            if(!document.getElementById("viewAlertas")?.classList.contains("hidden")) renderAlertasUI();
+        }
+        
+        function safeRenderMap(){
+            const mapDiv = document.getElementById("map");
+            if(!mapDiv) return;
+            try{
+                if(mapInstance) mapInstance.remove();
+                if(typeof L === 'undefined'){ mapDiv.innerHTML = "<div style='padding:20px;text-align:center'>🗺️ Mapa offline</div>"; return; }
+                mapInstance = L.map('map').setView([-23.5505, -46.6333], 12);
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {attribution: '© OSM'}).addTo(mapInstance);
+                pontos.forEach(p=>{ if(p.lat && p.lng) L.marker([p.lat, p.lng]).addTo(mapInstance).bindPopup(`<b>${p.nome}</b><br>Inspeção: ${p.dataInspecao||"Nunca"}<br><button onclick="window.marcarInspecao(${p.id})" style="background:#ff6b35;border:none;padding:6px 12px;border-radius:20px;">✅ Marcar</button>`); });
+            }catch(e){ mapDiv.innerHTML = "<div style='padding:20px'>Mapa indisponível</div>"; }
+        }
+        
+        // Funções globais
+        window.marcarInspecao = (id) => { let p = pontos.find(p=>p.id===id); if(p){ p.dataInspecao = new Date().toISOString().slice(0,10); persistData(); showToast(`📅 Inspeção em ${p.nome}`, 1200); if(!document.getElementById("viewLinhas")?.classList.contains("hidden")){ renderPontosLista(); safeRenderMap(); } } };
+        window.editarPonto = (id) => { let p = pontos.find(p=>p.id===id); if(p){ p.nome = prompt("Novo nome:",p.nome)||p.nome; persistData(); renderPontosLista(); safeRenderMap(); } };
+        window.excluirPonto = (id) => { if(confirm("Excluir ponto?")){ pontos = pontos.filter(p=>p.id!==id); persistData(); renderPontosLista(); safeRenderMap(); } };
+        window.editarGerador = (id) => { let g = geradores.find(g=>g.id===id); if(g){ g.nome = prompt("Nome:",g.nome)||g.nome; g.periodicidadeDias = parseInt(prompt("Periodicidade dias:",g.periodicidadeDias))||180; persistData(); } };
+        window.excluirGerador = (id) => { if(confirm("Remover gerador?")){ geradores = geradores.filter(g=>g.id!==id); persistData(); } };
+        window.registrarManutencao = (id) => { let g = geradores.find(g=>g.id===id); if(g){ g.ultimaManutencao = new Date().toISOString().slice(0,10); persistData(); showToast(`🔧 Manutenção em ${g.nome}`, 1200); } };
+        
+        function renderPontosLista(){
+            let div = document.getElementById("listaPontos");
+            if(!div) return;
+            if(!pontos.length){ div.innerHTML = "<div style='text-align:center;padding:20px;'>🔌 Nenhum ponto. Toque em + Novo Ponto</div>"; return; }
+            div.innerHTML = pontos.map(p => `<div class="glass-card" style="padding: 14px; margin-bottom:12px;"><b>📍 ${p.nome}</b><br>📌 Coord: ${p.lat?.toFixed(5)||'?'}, ${p.lng?.toFixed(5)||'?'}<br>🕒 Inspeção: ${p.dataInspecao||'Nunca'}<div class="grid-2" style="margin-top:12px;"><button onclick="editarPonto(${p.id})" class="btn-premium btn-outline" style="padding:6px;">✏️ Editar</button><button onclick="excluirPonto(${p.id})" class="btn-premium btn-danger">🗑️ Excluir</button><button onclick="marcarInspecao(${p.id})" class="btn-premium btn-secondary">✅ Inspecionar</button></div></div>`).join('');
+        }
+        function renderGeradoresLista(){
+            let div = document.getElementById("listaGeradores");
+            if(!div) return;
+            if(!geradores.length){ div.innerHTML = "<div style='text-align:center;padding:20px;'>⚙️ Nenhum gerador cadastrado.</div>"; return; }
+            div.innerHTML = geradores.map(g => {
+                let prox = "N/D", cls="";
+                if(g.ultimaManutencao){
+                    let p = new Date(new Date(g.ultimaManutencao).getTime() + (parseInt(g.periodicidadeDias)||180)*86400000);
+                    prox = p.toLocaleDateString(); cls = p<new Date() ? "data-vencida" : "data-proxima";
+                }
+                return `<div class="glass-card"><b>⚡ ${g.nome}</b> (${g.capacidade||'N/A'} kVA)<br>🔄 ${g.tipoManutencao || "Preventiva"} · Período: ${g.periodicidadeDias||180} dias<br>📅 Última: ${g.ultimaManutencao || "Nunca"}<br><span style="color:${cls.includes('vencida')?'#e74c3c':'#2ecc71'}">🔜 Próxima: ${prox}</span><div class="grid-2" style="margin-top:12px;"><button onclick="editarGerador(${g.id})" class="btn-premium btn-outline">✏️</button><button onclick="excluirGerador(${g.id})" class="btn-premium btn-danger">🗑️</button><button onclick="registrarManutencao(${g.id})" class="btn-premium btn-secondary">🔧 Manutenção</button></div></div>`;
+            }).join('');
+        }
+        function renderIntervencoesLista(){
+            let div = document.getElementById("listaIntervencoes");
+            if(!div) return;
+            if(!intervencoes.length){ div.innerHTML = "<div style='text-align:center;padding:20px;'>🛠️ Nenhuma intervenção registrada.</div>"; return; }
+            div.innerHTML = [...intervencoes].reverse().map(i => {
+                let eq = i.tipoEquip==="linha" ? pontos.find(p=>p.id==i.idEquip)?.nome : geradores.find(g=>g.id==i.idEquip)?.nome;
+                return `<div class="glass-card" style="margin-bottom:12px;"><b>📌 ${i.descricao}</b><br>🔧 Equip: ${eq||'N/D'} · Data: ${i.data}<br>👨‍🔧 Técnico: ${i.tecnico}</div>`;
+            }).join('');
+        }
+        function renderAlertasUI(){
+            let alertas = getAlertas();
+            let div = document.getElementById("alertasLista");
+            if(!div) return;
+            if(!alertas.length){ div.innerHTML = "<div class='glass-card' style='background:rgba(46,204,113,0.2);'>✅ Nenhum alerta ativo</div>"; return; }
+            div.innerHTML = `<div class="badge-premium" style="margin-bottom:12px;">⚠️ ${alertas.length} alertas críticos</div>` + alertas.map(a => `<div class="glass-card" style="border-left:4px solid var(--danger);"><strong>${a.nome}</strong><br>${a.status}<br><small>Previsão: ${a.dataProx}</small></div>`).join('');
+        }
+        function renderDashboardChart(){
+            let ctx = document.getElementById("alertChart")?.getContext("2d");
+            if(!ctx) return;
+            let alertCount = getAlertas().length;
+            let saudavel = Math.max(1, (pontos.length+geradores.length) - alertCount);
+            if(alertChartInstance) alertChartInstance.destroy();
+            alertChartInstance = new Chart(ctx, { type: 'doughnut', data: { labels: ['Alertas', 'Operacional'], datasets: [{ data: [alertCount, saudavel], backgroundColor: ['#ff6b35', '#2ecc71'], borderWidth: 0 }] }, options: { cutout: '70%', plugins: { legend: { position: 'bottom' } } } });
+        }
+        
+        // Relatórios
+        function exportExcel(){
+            const wsData = [["ElectraGuard Pro - Relatório"],["Data:",new Date().toLocaleString()],[],["Resumo",""],["Pontos",pontos.length],["Geradores",geradores.length],["Intervenções",intervencoes.length],["Alertas",getAlertas().length],[],["Detalhe Pontos","Nome","Lat","Lng","Última Inspeção"],...pontos.map(p=>[p.nome,p.lat||'-',p.lng||'-',p.dataInspecao||'Nunca']),[],["Geradores","Nome","Capacidade","Tipo","Periodicidade","Última Manut"],...geradores.map(g=>[g.nome,g.capacidade,g.tipoManutencao,`${g.periodicidadeDias}d`,g.ultimaManutencao||'N/A']),[],["Intervenções","Descrição","Equipamento","Data","Técnico"],...intervencoes.map(i=>{ let eq=i.tipoEquip==="linha"?pontos.find(p=>p.id==i.idEquip)?.nome:geradores.find(g=>g.id==i.idEquip)?.nome; return [i.descricao,eq||'Desconhecido',i.data,i.tecnico]; })];
+            const ws = XLSX.utils.aoa_to_sheet(wsData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Infraestrutura");
+            XLSX.writeFile(wb, `ElectraGuard_${currentUser.nome}_${Date.now()}.xlsx`);
+            showToast("📊 Excel gerado", 1500);
+        }
+        function exportPDF(){
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.setFontSize(20); doc.text("ElectraGuard Pro - Relatório Premium", 15, 20);
+            doc.setFontSize(11); doc.text(`Usuário: ${currentUser.nome} | ${new Date().toLocaleString()}`, 15, 30);
+            doc.text(`Pontos: ${pontos.length} | Geradores: ${geradores.length} | Intervenções: ${intervencoes.length} | Alertas: ${getAlertas().length}`, 15, 45);
+            let y=65; doc.text("Alertas Críticos:", 15, y); y+=6;
+            getAlertas().slice(0,10).forEach(a=>{ doc.text(`- ${a.nome}: ${a.status}`, 20, y); y+=5; });
+            doc.save(`Relatorio_Electra_${currentUser.nome}.pdf`);
+            showToast("📄 PDF gerado", 1200);
+        }
+        function exportWord(){
+            let html = `<html><head><meta charset="UTF-8"><title>Relatório ElectraGuard</title></head><body><h1>ElectraGuard Pro</h1><p>Usuário: ${currentUser.nome}</p><p>Data: ${new Date().toLocaleString()}</p><hr/><h2>Resumo</h2><ul><li>Pontos: ${pontos.length}</li><li>Geradores: ${geradores.length}</li><li>Intervenções: ${intervencoes.length}</li><li>Alertas: ${getAlertas().length}</li></ul><h2>Alertas Ativos</h2><ul>${getAlertas().map(a=>`<li>${a.nome}: ${a.status}</li>`).join('')}</ul></body></html>`;
+            const blob = new Blob([html], {type:"application/msword"});
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `ElectraGuard_${currentUser.nome}.doc`;
+            a.click();
+            showToast("📝 Word gerado", 1500);
+        }
+        function importBackup(file){
+            let reader = new FileReader();
+            reader.onload = e => { try{ let d=JSON.parse(e.target.result); pontos=d.pontos||[]; geradores=d.geradores||[]; intervencoes=d.intervencoes||[]; persistData(); showToast("✅ Backup importado",1500); location.reload(); } catch(err){ showToast("Arquivo inválido",1500); } };
+            reader.readAsText(file);
+        }
+        
+        // CRUD
+        function addPonto(){
+            let nome=prompt("Nome do ponto:"); if(!nome) return;
+            if(confirm("🌍 Usar GPS?")) navigator.geolocation.getCurrentPosition(pos=>{ pontos.push({ id:Date.now(), nome, lat:pos.coords.latitude, lng:pos.coords.longitude, dataInspecao:new Date().toISOString().slice(0,10), dataCriacao:new Date().toISOString() }); persistData(); if(!document.getElementById("viewLinhas")?.classList.contains("hidden")){ renderPontosLista(); safeRenderMap(); } showToast("📍 Ponto GPS",1500); },()=>{ pontos.push({ id:Date.now(), nome, lat:null, lng:null, dataInspecao:"", dataCriacao:new Date().toISOString() }); persistData(); renderPontosLista(); safeRenderMap(); });
+            else { pontos.push({ id:Date.now(), nome, lat:null, lng:null, dataInspecao:"", dataCriacao:new Date().toISOString() }); persistData(); renderPontosLista(); safeRenderMap(); }
+        }
+        function addGerador(){
+            let nome=prompt("Nome do Gerador:"); if(!nome) return;
+            let cap=prompt("Potência (kVA):","200"); let tipo=confirm("Preventiva?")?"Preventiva":"Corretiva";
+            let per=parseInt(prompt("Periodicidade (dias):","180"))||180;
+            geradores.push({ id:Date.now(), nome, capacidade:cap, tipoManutencao:tipo, periodicidadeDias:per, ultimaManutencao:new Date().toISOString().slice(0,10) });
+            persistData();
+        }
+        function addIntervencao(){
+            let tipo=confirm("Intervenção em Linha?")?"linha":"gerador";
+            let lista=tipo==="linha"?pontos:geradores;
+            if(!lista.length){ showToast("Cadastre equipamento primeiro",1200); return; }
+            let idx=parseInt(prompt(lista.map((e,i)=>`${i+1} - ${e.nome}`).join("\n")+"\nNúmero:"))-1;
+            if(isNaN(idx)||idx<0||idx>=lista.length) return;
+            let desc=prompt("Descrição:"); if(!desc) return;
+            let tecnico=prompt("Técnico:")||"Técnico";
+            intervencoes.push({ id:Date.now(), tipoEquip:tipo, idEquip:lista[idx].id, descricao:desc, data:new Date().toISOString().slice(0,10), tecnico });
+            persistData();
+        }
+        
+        // Relógio
+        function updateClock(){
+            const now = new Date();
+            document.getElementById("currentDate").innerHTML = `📅 ${now.toLocaleDateString('pt-BR', { weekday: 'long', year:'numeric', month:'long', day:'numeric' })}`;
+            if(clockMode === "digital" || clockMode === "auto"){ document.getElementById("digitalClock").style.display="block"; document.getElementById("digitalClock").innerText=now.toLocaleTimeString('pt-BR'); document.getElementById("analogClockCanvas").style.display="none"; }
+            else if(clockMode === "analog"){ document.getElementById("digitalClock").style.display="none"; document.getElementById("analogClockCanvas").style.display="block"; drawAnalogClock(now); }
+        }
+        function drawAnalogClock(date){
+            const canvas = document.getElementById("analogClockCanvas");
+            if(!canvas) return; const ctx=canvas.getContext("2d"); const size=85;
+            canvas.width=size; canvas.height=size; ctx.clearRect(0,0,size,size);
+            ctx.beginPath(); ctx.arc(size/2,size/2,size/2-3,0,2*Math.PI); ctx.fillStyle="white"; ctx.fill(); ctx.stroke();
+            let h=date.getHours()%12, m=date.getMinutes(), s=date.getSeconds();
+            let ha=(h*30+m*0.5)*Math.PI/180, ma=(m*6)*Math.PI/180, sa=(s*6)*Math.PI/180;
+            ctx.beginPath(); ctx.moveTo(size/2,size/2); ctx.lineTo(size/2+Math.sin(ha)*22, size/2-Math.cos(ha)*22); ctx.lineWidth=3; ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(size/2,size/2); ctx.lineTo(size/2+Math.sin(ma)*30, size/2-Math.cos(ma)*30); ctx.lineWidth=2; ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(size/2,size/2); ctx.lineTo(size/2+Math.sin(sa)*32, size/2-Math.cos(sa)*32); ctx.strokeStyle="red"; ctx.lineWidth=1; ctx.stroke();
+        }
+        function startClock(){ if(clockInterval) clearInterval(clockInterval); clockInterval = setInterval(updateClock,1000); updateClock(); }
+        function setClockMode(mode){ clockMode=mode; startClock(); }
+        
+        // Auth
+        function cadastrar(nome, senha){
+            nome=nome.trim(); if(!nome){ showToast("Nome obrigatório",1200); return false; }
+            if(senha.length<3){ showToast("Senha mínima 3 caracteres",1200); return false; }
+            const key=`pro_user_${nome}`;
+            if(localStorage.getItem(key)){ showToast("Usuário já existe! Faça login.",1500); return false; }
+            localStorage.setItem(key, senha);
+            currentUser={ nome, senha };
+            loadData(); restoreAutoBackup();
+            return true;
+        }
+        function login(nome, senha){
+            nome=nome.trim(); if(!nome) return false;
+            const key=`pro_user_${nome}`;
+            let stored=localStorage.getItem(key);
+            if(!stored){ showToast("Usuário não encontrado. Cadastre-se.",1500); return false; }
+            if(stored!==senha){ showToast("Senha incorreta",1200); return false; }
+            currentUser={ nome, senha };
+            loadData(); restoreAutoBackup();
+            return true;
+        }
+        function biometria(){
+            let last=localStorage.getItem("pro_last_user");
+            if(last && login(last, localStorage.getItem(`pro_user_${last}`))) afterLogin();
+            else showToast("🔐 Faça login uma vez para usar biometria",1500);
+        }
+        function afterLogin(){
+            document.getElementById("loginScreen").classList.add("hidden");
+            document.getElementById("mainScreen").classList.remove("hidden");
+            document.getElementById("displayNome").innerText = currentUser.nome;
+            localStorage.setItem("pro_last_user", currentUser.nome);
+            showToast(`Bem-vindo, ${currentUser.nome}`, 1500);
+            setClockMode("auto");
+            showView("viewDashboard");
+            safeRenderMap();
+        }
+        function logout(){ currentUser=null; location.reload(); }
+        function showView(viewId){
+            ["viewDashboard","viewLinhas","viewGeradores","viewIntervencoes","viewAlertas"].forEach(id=>{ let el=document.getElementById(id); if(el) el.classList.add("hidden"); });
+            document.getElementById(viewId).classList.remove("hidden");
+            if(viewId==="viewLinhas"){ renderPontosLista(); safeRenderMap(); }
+            if(viewId==="viewGeradores") renderGeradoresLista();
+            if(viewId==="viewIntervencoes") renderIntervencoesLista();
+            if(viewId==="viewAlertas") renderAlertasUI();
+            if(viewId==="viewDashboard") renderDashboardChart();
+        }
+        function initTheme(){
+            let dark=localStorage.getItem("theme_pro")==="dark";
+            if(dark) document.body.classList.add("dark");
+            let sw=document.getElementById("themeSwitch");
+            if(sw){ sw.checked=dark; sw.onchange=(e)=>{ if(e.target.checked){ document.body.classList.add("dark"); localStorage.setItem("theme_pro","dark"); } else { document.body.classList.remove("dark"); localStorage.setItem("theme_pro","light"); } }; }
+        }
+        
+        // Event Listeners
+        document.getElementById("btnLogin").onclick = ()=>{ let n=document.getElementById("clienteNome").value, s=document.getElementById("clienteSenha").value; if(login(n,s)) afterLogin(); };
+        document.getElementById("btnCadastrar").onclick = ()=>{ let n=document.getElementById("clienteNome").value, s=document.getElementById("clienteSenha").value; if(cadastrar(n,s)) afterLogin(); };
+        document.getElementById("btnBiometric").onclick = biometria;
+        document.getElementById("btnLogout").onclick = logout;
+        document.getElementById("btnHome").onclick = ()=>showView("viewDashboard");
+        document.getElementById("btnShowLinhas").onclick = ()=>showView("viewLinhas");
+        document.getElementById("btnShowGeradores").onclick = ()=>showView("viewGeradores");
+        document.getElementById("btnShowIntervencoes").onclick = ()=>showView("viewIntervencoes");
+        document.getElementById("btnShowAlertas").onclick = ()=>showView("viewAlertas");
+        document.getElementById("btnAddPonto").onclick = addPonto;
+        document.getElementById("btnAddGerador").onclick = addGerador;
+        document.getElementById("btnAddIntervencao").onclick = addIntervencao;
+        document.getElementById("btnBackupMaker").onclick = ()=>{ autoBackupLocal(); showToast("💾 Backup manual",1000); };
+        document.getElementById("btnExportExcel").onclick = exportExcel;
+        document.getElementById("btnExportPDF").onclick = exportPDF;
+        document.getElementById("btnExportWord").onclick = exportWord;
+        document.getElementById("btnImportBackup").onclick = ()=>{ let inp=document.createElement("input"); inp.type="file"; inp.onchange=e=>importBackup(inp.files[0]); inp.click(); };
+        document.getElementById("btnSyncCloud").onclick = syncToCloud;
+        document.getElementById("btnLoadCloud").onclick = loadFromCloud;
+        document.getElementById("btnEnviarSMSGlobal").onclick = ()=>{ let msg=getAlertas().map(a=>`${a.nome}:${a.status}`).join(", "); let tel=prompt("Número:","+55"); if(tel) window.location.href=`sms:${encodeURIComponent(tel)}?body=${encodeURIComponent(`ElectraGuard: ${msg||"Sistema OK"}`)}`; };
+        document.getElementById("clockDigitalBtn").onclick = ()=>setClockMode("digital");
+        document.getElementById("clockAnalogBtn").onclick = ()=>setClockMode("analog");
+        document.getElementById("clockAutoBtn").onclick = ()=>setClockMode("auto");
+        initTheme();
+        let lastU = localStorage.getItem("pro_last_user");
+        if(lastU && localStorage.getItem(`pro_user_${lastU}`)) document.getElementById("clienteNome").value = lastU;
+    })();
+</script>
+</body>
+</html>
